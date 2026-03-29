@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Summer Shred Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f12;
+    --surface: #13161b;
+    --surface2: #1a1e25;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8e6e0;
+    --muted: #6b7280;
+    --accent: #c8f55a;
+    --accent2: #5af5c8;
+    --accent3: #f5c85a;
+    --accent4: #f55a8c;
+    --red: #f55a5a;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-weight: 300; min-height: 100vh; }
+
+  /* HEADER */
+  .header { padding: 28px 32px 0; display: flex; justify-content: space-between; align-items: flex-start; }
+  .header-left h1 { font-family: 'Playfair Display', serif; font-size: 32px; font-weight: 900; letter-spacing: -0.5px; line-height: 1; }
+  .header-left h1 span { color: var(--accent); }
+  .header-left p { color: var(--muted); font-size: 13px; margin-top: 6px; font-family: 'DM Mono', monospace; }
+  .date-chip { background: var(--surface); border: 1px solid var(--border2); border-radius: 20px; padding: 8px 16px; font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; padding: 24px 32px 0; overflow-x: auto; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { padding: 8px 18px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 13px; font-family: 'DM Sans', sans-serif; cursor: pointer; transition: all .2s; white-space: nowrap; }
+  .tab.active { background: var(--accent); color: #0d0f12; border-color: var(--accent); font-weight: 500; }
+  .tab:hover:not(.active) { border-color: var(--border2); color: var(--text); }
+
+  /* PANELS */
+  .panel { display: none; padding: 24px 32px 40px; }
+  .panel.active { display: block; }
+
+  /* SECTION LABEL */
+  .section-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; margin-bottom: 12px; }
+
+  /* MACRO TRACKER */
+  .macro-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 24px; }
+  .macro-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; position: relative; overflow: hidden; }
+  .macro-card::after { content: ''; position: absolute; bottom: 0; left: 0; height: 3px; border-radius: 0 0 0 var(--radius); transition: width .4s ease; }
+  .macro-card.cal::after { background: var(--accent); }
+  .macro-card.pro::after { background: var(--accent2); }
+  .macro-card.carb::after { background: var(--accent3); }
+  .macro-card.fat::after { background: var(--accent4); }
+  .macro-label { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; margin-bottom: 8px; }
+  .macro-current { font-size: 26px; font-weight: 500; line-height: 1; }
+  .macro-card.cal .macro-current { color: var(--accent); }
+  .macro-card.pro .macro-current { color: var(--accent2); }
+  .macro-card.carb .macro-current { color: var(--accent3); }
+  .macro-card.fat .macro-current { color: var(--accent4); }
+  .macro-target { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .macro-bar { height: 4px; background: var(--border); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+  .macro-bar-fill { height: 100%; border-radius: 2px; transition: width .4s ease; }
+  .macro-card.cal .macro-bar-fill { background: var(--accent); }
+  .macro-card.pro .macro-bar-fill { background: var(--accent2); }
+  .macro-card.carb .macro-bar-fill { background: var(--accent3); }
+  .macro-card.fat .macro-bar-fill { background: var(--accent4); }
+
+  /* MEALS */
+  .meals-grid { display: grid; gap: 8px; }
+  .meal-row { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: border-color .15s; }
+  .meal-row:hover { border-color: var(--border2); }
+  .meal-row.logged { border-color: rgba(200,245,90,0.3); background: rgba(200,245,90,0.04); }
+  .meal-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border2); flex-shrink: 0; transition: background .2s; }
+  .meal-row.logged .meal-dot { background: var(--accent); }
+  .meal-name { font-size: 13px; flex: 1; }
+  .meal-macros { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+  .meal-check { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border2); display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; transition: all .2s; }
+  .meal-row.logged .meal-check { background: var(--accent); border-color: var(--accent); color: #0d0f12; }
+
+  /* WORKOUT TRACKER */
+  .week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 24px; }
+  .day-cell { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 6px; text-align: center; cursor: pointer; transition: all .2s; }
+  .day-cell:hover { border-color: var(--border2); }
+  .day-cell.completed { background: rgba(200,245,90,0.08); border-color: rgba(200,245,90,0.4); }
+  .day-cell.today { border-color: var(--accent2); }
+  .day-cell.rest { opacity: .5; cursor: default; }
+  .day-name { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted); letter-spacing: .08em; }
+  .day-type { font-size: 11px; margin-top: 6px; font-weight: 500; }
+  .day-cell.completed .day-type { color: var(--accent); }
+  .day-cell.today .day-type { color: var(--accent2); }
+  .day-icon { font-size: 16px; margin-top: 4px; }
+
+  /* EXERCISES */
+  .workout-detail { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .workout-title { font-size: 14px; font-weight: 500; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .workout-title span { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+  .exercise-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .exercise-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .exercise-name { font-size: 13px; flex: 1; }
+  .set-inputs { display: flex; gap: 6px; }
+  .set-box { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; width: 52px; text-align: center; padding: 5px 4px; font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text); cursor: pointer; transition: border-color .15s; }
+  .set-box:hover { border-color: var(--border2); }
+  .set-box.done { border-color: rgba(200,245,90,0.5); color: var(--accent); background: rgba(200,245,90,0.05); }
+  .set-label { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted); text-align: center; margin-top: 2px; }
+
+  /* SKINCARE / HAIR */
+  .routine-section { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .routine-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+  .routine-card-title { font-size: 12px; font-family: 'DM Mono', monospace; color: var(--muted); margin-bottom: 12px; letter-spacing: .06em; }
+  .routine-step { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .routine-step:last-child { border-bottom: none; padding-bottom: 0; }
+  .routine-step.done .step-name { color: var(--muted); text-decoration: line-through; }
+  .step-check { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--border2); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; transition: all .15s; }
+  .routine-step.done .step-check { background: var(--accent); border-color: var(--accent); color: #0d0f12; }
+  .step-name { font-size: 12px; flex: 1; }
+  .step-badge { font-size: 10px; padding: 1px 6px; border-radius: 8px; font-family: 'DM Mono', monospace; }
+
+  /* SUPPLEMENTS */
+  .supp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .supp-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all .15s; }
+  .supp-item:hover { border-color: var(--border2); }
+  .supp-item.taken { border-color: rgba(90,245,200,0.35); background: rgba(90,245,200,0.04); }
+  .supp-check { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border2); display: flex; align-items: center; justify-content: center; font-size: 10px; flex-shrink: 0; transition: all .2s; }
+  .supp-item.taken .supp-check { background: var(--accent2); border-color: var(--accent2); color: #0d0f12; }
+  .supp-info { flex: 1; }
+  .supp-name { font-size: 13px; }
+  .supp-item.taken .supp-name { color: var(--muted); }
+  .supp-dose { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .supp-time { font-size: 10px; padding: 2px 7px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); font-family: 'DM Mono', monospace; color: var(--muted); }
+
+  /* PROGRESS */
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-align: center; }
+  .stat-val { font-size: 28px; font-weight: 500; font-family: 'DM Mono', monospace; color: var(--accent); }
+  .stat-label { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .stat-delta { font-size: 11px; color: var(--accent2); margin-top: 2px; font-family: 'DM Mono', monospace; }
+  .streak-bar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .streak-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .streak-title { font-size: 13px; font-weight: 500; }
+  .streak-count { font-family: 'DM Mono', monospace; font-size: 20px; color: var(--accent3); }
+  .streak-dots { display: flex; gap: 5px; flex-wrap: wrap; }
+  .streak-dot { width: 28px; height: 28px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 10px; font-family: 'DM Mono', monospace; color: var(--muted); }
+  .streak-dot.hit { background: rgba(200,245,90,0.12); border-color: rgba(200,245,90,0.4); color: var(--accent); }
+  .streak-dot.partial { background: rgba(245,200,90,0.1); border-color: rgba(245,200,90,0.3); color: var(--accent3); }
+
+  /* NOTES */
+  .note-area { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; width: 100%; min-height: 100px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px; resize: vertical; outline: none; transition: border-color .15s; }
+  .note-area:focus { border-color: var(--border2); }
+  .save-btn { margin-top: 10px; padding: 9px 20px; background: var(--accent); color: #0d0f12; border: none; border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: opacity .15s; }
+  .save-btn:hover { opacity: .85; }
+
+  /* WATER */
+  .water-row { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .water-cup { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; transition: all .15s; }
+  .water-cup.filled { background: rgba(90,245,200,0.12); border-color: rgba(90,245,200,0.4); }
+  .water-label { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+
+  /* HAIR */
+  .hair-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .hair-title { font-size: 13px; font-weight: 500; margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .hair-title span { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); font-weight: 400; }
+
+  /* RESPONSIVE */
+  @media (max-width: 600px) {
+    .header { padding: 20px 16px 0; }
+    .tabs { padding: 16px 16px 0; }
+    .panel { padding: 16px 16px 40px; }
+    .macro-grid { grid-template-columns: repeat(2, 1fr); }
+    .routine-section { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .supp-grid { grid-template-columns: 1fr; }
+    .week-grid { grid-template-columns: repeat(7, 1fr); gap: 3px; }
+    .day-cell { padding: 6px 2px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>Summer<span>.</span>Shred</h1>
+    <p id="header-date">Loading...</p>
+  </div>
+  <div class="date-chip" id="week-chip">Week 1 of 12</div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('nutrition',this)">Nutrition</button>
+  <button class="tab" onclick="switchTab('workout',this)">Workout</button>
+  <button class="tab" onclick="switchTab('skincare',this)">Skincare</button>
+  <button class="tab" onclick="switchTab('hair',this)">Hair</button>
+  <button class="tab" onclick="switchTab('supplements',this)">Supplements</button>
+  <button class="tab" onclick="switchTab('progress',this)">Progress</button>
+</div>
+
+<!-- NUTRITION -->
+<div class="panel active" id="panel-nutrition">
+  <div class="section-label">Daily macros — tap to log</div>
+  <div class="macro-grid">
+    <div class="macro-card cal">
+      <div class="macro-label">Calories</div>
+      <div class="macro-current" id="cal-current">0</div>
+      <div class="macro-target">/ 2,350 kcal</div>
+      <div class="macro-bar"><div class="macro-bar-fill" id="cal-bar" style="width:0%"></div></div>
+    </div>
+    <div class="macro-card pro">
+      <div class="macro-label">Protein</div>
+      <div class="macro-current" id="pro-current">0</div>
+      <div class="macro-target">/ 185g</div>
+      <div class="macro-bar"><div class="macro-bar-fill" id="pro-bar" style="width:0%"></div></div>
+    </div>
+    <div class="macro-card carb">
+      <div class="macro-label">Carbs</div>
+      <div class="macro-current" id="carb-current">0</div>
+      <div class="macro-target">/ 245g</div>
+      <div class="macro-bar"><div class="macro-bar-fill" id="carb-bar" style="width:0%"></div></div>
+    </div>
+    <div class="macro-card fat">
+      <div class="macro-label">Fat</div>
+      <div class="macro-current" id="fat-current">0</div>
+      <div class="macro-target">/ 65g</div>
+      <div class="macro-bar"><div class="macro-bar-fill" id="fat-bar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="section-label" style="margin-top:4px;">Water intake — tap to fill</div>
+  <div class="water-row" id="water-cups"></div>
+
+  <div class="section-label">Today's meals — tap to mark as eaten</div>
+  <div class="meals-grid" id="meals-list"></div>
+</div>
+
+<!-- WORKOUT -->
+<div class="panel" id="panel-workout">
+  <div class="section-label">This week</div>
+  <div class="week-grid" id="week-grid"></div>
+
+  <div class="section-label" id="today-workout-label">Today's session</div>
+  <div id="workout-detail-container"></div>
+</div>
+
+<!-- SKINCARE -->
+<div class="panel" id="panel-skincare">
+  <div class="section-label">Today's routine</div>
+  <div class="routine-section">
+    <div class="routine-card">
+      <div class="routine-card-title">☀ AM Routine</div>
+      <div id="am-steps"></div>
+    </div>
+    <div class="routine-card">
+      <div class="routine-card-title">🌙 PM Routine</div>
+      <div id="pm-steps"></div>
+    </div>
+  </div>
+  <div class="section-label">Notes</div>
+  <textarea class="note-area" id="skincare-notes" placeholder="How's your skin feeling today? Any reactions to note?"></textarea>
+  <button class="save-btn" onclick="saveNote('skincare')">Save note</button>
+</div>
+
+<!-- HAIR -->
+<div class="panel" id="panel-hair">
+  <div class="section-label">Wash day checklist</div>
+  <div class="hair-section">
+    <div class="hair-title">Wash routine <span id="wash-day-label"></span></div>
+    <div id="hair-wash-steps"></div>
+  </div>
+
+  <div class="section-label">Growth treatments</div>
+  <div class="hair-section">
+    <div class="hair-title">Treatments <span>2–3x per week</span></div>
+    <div id="hair-treatments"></div>
+  </div>
+
+  <div class="section-label">Daily</div>
+  <div class="hair-section">
+    <div class="hair-title">Daily habits</div>
+    <div id="hair-daily"></div>
+  </div>
+
+  <div class="section-label">Notes</div>
+  <textarea class="note-area" id="hair-notes" placeholder="Shedding more or less? Any changes to note?"></textarea>
+  <button class="save-btn" onclick="saveNote('hair')">Save note</button>
+</div>
+
+<!-- SUPPLEMENTS -->
+<div class="panel" id="panel-supplements">
+  <div class="section-label">Morning supplements</div>
+  <div class="supp-grid" id="supp-morning"></div>
+  <div class="section-label" style="margin-top:16px;">Pre-workout</div>
+  <div class="supp-grid" id="supp-preworkout"></div>
+  <div class="section-label" style="margin-top:16px;">Post-workout</div>
+  <div class="supp-grid" id="supp-post"></div>
+  <div class="section-label" style="margin-top:16px;">Evening / before bed</div>
+  <div class="supp-grid" id="supp-evening"></div>
+</div>
+
+<!-- PROGRESS -->
+<div class="panel" id="panel-progress">
+  <div class="section-label">Body stats</div>
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-val" id="weight-display">195</div>
+      <div class="stat-label">Weight (lbs)</div>
+      <div class="stat-delta" id="weight-delta">Starting point</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="streak-display">0</div>
+      <div class="stat-label">Day streak</div>
+      <div class="stat-delta" id="streak-delta">Keep going!</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="week-display">1</div>
+      <div class="stat-label">Week of 12</div>
+      <div class="stat-delta">Summer plan</div>
+    </div>
+  </div>
+
+  <div class="section-label">Log today's weight</div>
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:20px;">
+    <input type="number" id="weight-input" placeholder="195" step="0.1" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:9px 14px;font-size:14px;font-family:'DM Mono',monospace;width:120px;outline:none;">
+    <button class="save-btn" onclick="logWeight()">Log weight</button>
+  </div>
+
+  <div class="section-label">Weekly habit streaks</div>
+  <div class="streak-bar">
+    <div class="streak-header">
+      <div class="streak-title">Workout days completed</div>
+      <div class="streak-count" id="workout-streak-count">0 / 6</div>
+    </div>
+    <div class="streak-dots" id="workout-streak-dots"></div>
+  </div>
+  <div class="streak-bar">
+    <div class="streak-header">
+      <div class="streak-title">Protein goal hit</div>
+      <div class="streak-count" id="protein-streak-count">0 / 7</div>
+    </div>
+    <div class="streak-dots" id="protein-streak-dots"></div>
+  </div>
+  <div class="streak-bar">
+    <div class="streak-header">
+      <div class="streak-title">Skincare routine</div>
+      <div class="streak-count" id="skincare-streak-count">0 / 7</div>
+    </div>
+    <div class="streak-dots" id="skincare-streak-dots"></div>
+  </div>
+
+  <div class="section-label" style="margin-top:8px;">Weekly notes</div>
+  <textarea class="note-area" id="progress-notes" placeholder="How's the week going? Energy levels, mood, visible changes?"></textarea>
+  <button class="save-btn" onclick="saveNote('progress')">Save note</button>
+</div>
+
+<script>
+const STATE_KEY = 'summerShred_v1';
+let state = JSON.parse(localStorage.getItem(STATE_KEY) || 'null') || {
+  meals: {}, water: 0, workouts: {}, skincareAM: {}, skincarePM: {},
+  hairWash: {}, hairTreat: {}, hairDaily: {}, supps: {},
+  weights: {}, notes: {}, startDate: new Date().toISOString().split('T')[0]
+};
+
+function save() { localStorage.setItem(STATE_KEY, JSON.stringify(state)); }
+
+const today = new Date().toISOString().split('T')[0];
+const days = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+const todayName = days[new Date().getDay()];
+
+// Header
+document.getElementById('header-date').textContent = new Date().toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric'});
+const startDate = new Date(state.startDate);
+const weekNum = Math.ceil((new Date() - startDate) / (7 * 24 * 60 * 60 * 1000)) || 1;
+document.getElementById('week-chip').textContent = `Week ${Math.min(weekNum, 12)} of 12`;
+document.getElementById('week-display').textContent = Math.min(weekNum, 12);
+
+// MEALS DATA
+const mealsData = [
+  { id: 'breakfast', name: 'Breakfast', desc: '3 scrambled eggs + oats + berries', cal: 540, pro: 38, carb: 62, fat: 14 },
+  { id: 'lunch', name: 'Lunch', desc: '6oz chicken + rice + broccoli', cal: 590, pro: 52, carb: 48, fat: 10 },
+  { id: 'snack', name: 'Snack', desc: 'Greek yogurt + almonds', cal: 280, pro: 24, carb: 18, fat: 12 },
+  { id: 'preworkout', name: 'Pre-workout', desc: 'Banana + rice cake + PB', cal: 220, pro: 5, carb: 38, fat: 7 },
+  { id: 'postworkout', name: 'Post-workout', desc: 'Whey shake + milk', cal: 240, pro: 35, carb: 20, fat: 4 },
+  { id: 'dinner', name: 'Dinner', desc: '6oz salmon + sweet potato + salad', cal: 580, pro: 43, carb: 52, fat: 18 },
+];
+
+function renderMeals() {
+  const container = document.getElementById('meals-list');
+  container.innerHTML = '';
+  if (!state.meals[today]) state.meals[today] = {};
+  mealsData.forEach(m => {
+    const logged = !!state.meals[today][m.id];
+    const div = document.createElement('div');
+    div.className = 'meal-row' + (logged ? ' logged' : '');
+    div.innerHTML = `<div class="meal-dot"></div><div class="meal-name"><strong style="font-weight:500;font-size:13px;">${m.name}</strong><br><span style="font-size:11px;color:var(--muted);">${m.desc}</span></div><div class="meal-macros">${m.cal} kcal · ${m.pro}g P</div><div class="meal-check">${logged ? '✓' : ''}</div>`;
+    div.onclick = () => {
+      state.meals[today][m.id] = !logged;
+      save();
+      renderMeals();
+      updateMacros();
+    };
+    container.appendChild(div);
+  });
+}
+
+function updateMacros() {
+  if (!state.meals[today]) state.meals[today] = {};
+  let cal=0, pro=0, carb=0, fat=0;
+  mealsData.forEach(m => { if (state.meals[today][m.id]) { cal+=m.cal; pro+=m.pro; carb+=m.carb; fat+=m.fat; } });
+  document.getElementById('cal-current').textContent = cal;
+  document.getElementById('pro-current').textContent = pro + 'g';
+  document.getElementById('carb-current').textContent = carb + 'g';
+  document.getElementById('fat-current').textContent = fat + 'g';
+  document.getElementById('cal-bar').style.width = Math.min(100, cal/2350*100) + '%';
+  document.getElementById('pro-bar').style.width = Math.min(100, pro/185*100) + '%';
+  document.getElementById('carb-bar').style.width = Math.min(100, carb/245*100) + '%';
+  document.getElementById('fat-bar').style.width = Math.min(100, fat/65*100) + '%';
+}
+
+// WATER
+function renderWater() {
+  const container = document.getElementById('water-cups');
+  container.innerHTML = '';
+  if (!state.water) state.water = {};
+  const cups = state.water[today] || 0;
+  for (let i = 0; i < 8; i++) {
+    const div = document.createElement('div');
+    div.className = 'water-cup' + (i < cups ? ' filled' : '');
+    div.textContent = '💧';
+    div.style.fontSize = '16px';
+    const idx = i;
+    div.onclick = () => { state.water[today] = idx < cups ? idx : idx + 1; save(); renderWater(); };
+    container.appendChild(div);
+  }
+  const lbl = document.createElement('div');
+  lbl.className = 'water-label';
+  lbl.textContent = `${cups}/8 cups · ${(cups * 0.125).toFixed(1)} gal`;
+  container.appendChild(lbl);
+}
+
+// WORKOUT DATA
+const workoutPlan = {
+  MON: { type: 'Push', color: 'var(--accent)', icon: '💪', exercises: [
+    { name: 'Bench Press', sets: '4×8–10' }, { name: 'Overhead Press', sets: '4×8–10' },
+    { name: 'Incline DB Press', sets: '3×10–12' }, { name: 'Lateral Raises', sets: '3×15' },
+    { name: 'Tricep Pushdown', sets: '3×12' }, { name: 'Overhead Ext.', sets: '3×12' }
+  ]},
+  TUE: { type: 'Cardio', color: 'var(--accent2)', icon: '🏃', exercises: [
+    { name: '30–40 min Zone 2 run', sets: 'Outdoor' }, { name: 'Stretching', sets: '10 min' }
+  ]},
+  WED: { type: 'Pull', color: 'var(--accent)', icon: '💪', exercises: [
+    { name: 'Deadlift', sets: '4×6–8' }, { name: 'Pull-ups / Lat Pulldown', sets: '4×8–10' },
+    { name: 'Seated Cable Row', sets: '3×10–12' }, { name: 'Face Pulls', sets: '3×15' },
+    { name: 'Barbell Curl', sets: '3×10' }, { name: 'Hammer Curl', sets: '3×12' }
+  ]},
+  THU: { type: 'Recovery', color: 'var(--muted)', icon: '🧘', exercises: [
+    { name: 'Walk 20–30 min', sets: 'Easy pace' }, { name: 'Foam rolling', sets: '10–15 min' }, { name: 'Stretch', sets: '10 min' }
+  ]},
+  FRI: { type: 'Legs', color: 'var(--accent)', icon: '🦵', exercises: [
+    { name: 'Squat', sets: '4×8–10' }, { name: 'Romanian Deadlift', sets: '3×10' },
+    { name: 'Leg Press', sets: '3×12' }, { name: 'Walking Lunges', sets: '3×12 ea' },
+    { name: 'Plank', sets: '3×45–60s' }, { name: 'Cable Crunch', sets: '3×15' }
+  ]},
+  SAT: { type: 'Cardio', color: 'var(--accent2)', icon: '🏃', exercises: [
+    { name: 'Run or HIIT', sets: '30 min' }, { name: 'HIIT: 30s sprint / 90s walk', sets: '×8 rounds' }
+  ]},
+  SUN: { type: 'Rest', color: 'var(--muted)', icon: '😴', exercises: [
+    { name: 'Full rest day', sets: 'Meal prep' }
+  ]}
+};
+
+function renderWeek() {
+  const grid = document.getElementById('week-grid');
+  grid.innerHTML = '';
+  if (!state.workouts) state.workouts = {};
+  const dow = new Date().getDay();
+  days.forEach((d, i) => {
+    const plan = workoutPlan[d];
+    const isToday = i === dow;
+    const isCompleted = state.workouts[today + '_' + d] || (state.workouts[today] && d === todayName);
+    const isRest = d === 'SUN';
+    const cell = document.createElement('div');
+    cell.className = 'day-cell' + (isCompleted ? ' completed' : '') + (isToday ? ' today' : '') + (isRest ? ' rest' : '');
+    cell.innerHTML = `<div class="day-name">${d}</div><div class="day-icon">${plan.icon}</div><div class="day-type" style="color:${isCompleted ? 'var(--accent)' : isToday ? 'var(--accent2)' : 'var(--muted)'}">${plan.type}</div>`;
+    if (!isRest) cell.onclick = () => {
+      const key = today + '_' + d;
+      state.workouts[key] = !state.workouts[key];
+      save();
+      renderWeek();
+      renderProgress();
+    };
+    grid.appendChild(cell);
+  });
+}
+
+function renderTodayWorkout() {
+  const plan = workoutPlan[todayName];
+  const container = document.getElementById('workout-detail-container');
+  document.getElementById('today-workout-label').textContent = `${todayName} — ${plan.type} Day`;
+  container.innerHTML = '';
+  const card = document.createElement('div');
+  card.className = 'workout-detail';
+  card.innerHTML = `<div class="workout-title">${plan.type} <span>${plan.exercises.length} exercises</span></div>`;
+  plan.exercises.forEach((ex, ei) => {
+    if (!state.sets) state.sets = {};
+    const row = document.createElement('div');
+    row.className = 'exercise-row';
+    const numSets = parseInt(ex.sets[0]) || 1;
+    let setsHtml = '<div><div class="set-inputs">';
+    for (let s = 0; s < Math.min(numSets, 4); s++) {
+      const key = `${today}_${ei}_${s}`;
+      const done = state.sets[key];
+      setsHtml += `<div><div class="set-box ${done ? 'done' : ''}" onclick="toggleSet('${today}_${ei}_${s}',this)">${done ? '✓' : ex.sets.includes('×') ? ex.sets.split('×')[1] : ex.sets}</div><div class="set-label">Set ${s+1}</div></div>`;
+    }
+    setsHtml += '</div></div>';
+    row.innerHTML = `<div class="exercise-name">${ex.name}</div><div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);margin-right:8px;">${ex.sets}</div>${setsHtml}`;
+    card.appendChild(row);
+  });
+  container.appendChild(card);
+}
+
+function toggleSet(key, el) {
+  if (!state.sets) state.sets = {};
+  state.sets[key] = !state.sets[key];
+  save();
+  el.className = 'set-box' + (state.sets[key] ? ' done' : '');
+  el.textContent = state.sets[key] ? '✓' : el.textContent === '✓' ? '' : el.textContent;
+}
+
+// SKINCARE
+const amSteps = [
+  { id: 'cleanser', name: 'Gentle cleanser', badge: 'foundation' },
+  { id: 'vitc', name: 'Vitamin C serum', badge: 'dark spots' },
+  { id: 'moisturizer', name: 'Moisturizer + niacinamide', badge: 'all concerns' },
+  { id: 'spf', name: 'Sunscreen SPF 30–50', badge: '⚠ non-negotiable' },
+];
+const pmSteps = [
+  { id: 'pm_cleanser', name: 'Gentle cleanser', badge: 'foundation' },
+  { id: 'retinol', name: 'Retinol (2–3×/week)', badge: 'anti-aging' },
+  { id: 'pm_moist', name: 'Night moisturizer', badge: 'recovery' },
+];
+
+function renderRoutineSteps(steps, containerId, stateKey) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  if (!state[stateKey]) state[stateKey] = {};
+  if (!state[stateKey][today]) state[stateKey][today] = {};
+  steps.forEach(step => {
+    const done = !!state[stateKey][today][step.id];
+    const div = document.createElement('div');
+    div.className = 'routine-step' + (done ? ' done' : '');
+    div.innerHTML = `<div class="step-check">${done ? '✓' : ''}</div><div class="step-name">${step.name}</div><div class="step-badge" style="background:var(--bg);border:1px solid var(--border);color:var(--muted);font-size:10px;padding:1px 6px;border-radius:8px;">${step.badge}</div>`;
+    div.onclick = () => {
+      state[stateKey][today][step.id] = !done;
+      save();
+      renderRoutineSteps(steps, containerId, stateKey);
+      if (stateKey === 'skincareAM' || stateKey === 'skincarePM') renderProgress();
+    };
+    container.appendChild(div);
+  });
+}
+
+// HAIR
+const hairWashSteps = [
+  { id: 'massage', name: 'Pre-wash scalp massage (2 min)' },
+  { id: 'shampoo', name: 'Volumizing sulfate-free shampoo' },
+  { id: 'conditioner', name: 'Lightweight conditioner (ends only)' },
+  { id: 'coldrinse', name: 'Cold water final rinse' },
+  { id: 'gentledry', name: 'Gentle towel pat + air dry' },
+];
+const hairTreatments = [
+  { id: 'rosemary', name: 'Rosemary oil scalp treatment (30–60 min)' },
+  { id: 'nizoral', name: 'Ketoconazole shampoo (leave 2–3 min)' },
+  { id: 'minoxidil', name: 'Minoxidil (apply to dry scalp)' },
+];
+const hairDailySteps = [
+  { id: 'dailymassage', name: '2-min scalp massage' },
+  { id: 'water', name: '1 gallon water (see Nutrition)' },
+  { id: 'noheat', name: 'No aggressive heat styling today' },
+];
+
+function renderHairSteps(steps, containerId, stateKey) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = '';
+  if (!state[stateKey]) state[stateKey] = {};
+  if (!state[stateKey][today]) state[stateKey][today] = {};
+  steps.forEach(step => {
+    const done = !!state[stateKey][today][step.id];
+    const div = document.createElement('div');
+    div.className = 'routine-step' + (done ? ' done' : '');
+    div.innerHTML = `<div class="step-check">${done ? '✓' : ''}</div><div class="step-name">${step.name}</div>`;
+    div.onclick = () => {
+      state[stateKey][today][step.id] = !done;
+      save();
+      renderHairSteps(steps, containerId, stateKey);
+    };
+    container.appendChild(div);
+  });
+}
+
+// Mark wash day
+const washDays = ['MON','THU'];
+document.getElementById('wash-day-label').textContent = washDays.includes(todayName) ? '(Today is a wash day!)' : 'Next: ' + washDays.find(d => ['SUN','MON','TUE','WED','THU','FRI','SAT'].indexOf(d) > ['SUN','MON','TUE','WED','THU','FRI','SAT'].indexOf(todayName)) || 'MON';
+
+// SUPPLEMENTS
+const suppData = {
+  morning: [
+    { id: 'creatine', name: 'Creatine monohydrate', dose: '5g', time: 'AM' },
+    { id: 'vitd', name: 'Vitamin D3 + K2', dose: '2,000–5,000 IU', time: 'with food' },
+    { id: 'omega3', name: 'Omega-3 fish oil', dose: '2–3g EPA+DHA', time: 'with meal' },
+    { id: 'biotin', name: 'Biotin', dose: '5,000 mcg', time: 'with meal' },
+  ],
+  preworkout: [
+    { id: 'caffeine', name: 'Caffeine / coffee', dose: '150–200mg', time: '30–45 min pre' },
+  ],
+  post: [
+    { id: 'whey', name: 'Whey protein shake', dose: '1 scoop', time: 'post-workout' },
+    { id: 'collagen', name: 'Collagen peptides', dose: '10–15g', time: 'with shake' },
+  ],
+  evening: [
+    { id: 'magnesium', name: 'Magnesium glycinate', dose: '300–400mg', time: '30 min pre-bed' },
+    { id: 'casein', name: 'Casein protein (optional)', dose: '1 scoop', time: 'before bed' },
+    { id: 'sawpalm', name: 'Saw palmetto', dose: '320mg', time: 'with dinner' },
+  ]
+};
+
+function renderSupps(suppList, containerId) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  if (!state.supps[today]) state.supps[today] = {};
+  suppList.forEach(s => {
+    const taken = !!state.supps[today][s.id];
+    const div = document.createElement('div');
+    div.className = 'supp-item' + (taken ? ' taken' : '');
+    div.innerHTML = `<div class="supp-check">${taken ? '✓' : ''}</div><div class="supp-info"><div class="supp-name">${s.name}</div><div class="supp-dose">${s.dose}</div></div><div class="supp-time">${s.time}</div>`;
+    div.onclick = () => {
+      state.supps[today][s.id] = !taken;
+      save();
+      renderSupps(suppList, containerId);
+    };
+    container.appendChild(div);
+  });
+}
+
+// NOTES
+function saveNote(type) {
+  const val = document.getElementById(type + '-notes').value;
+  if (!state.notes[today]) state.notes[today] = {};
+  state.notes[today][type] = val;
+  save();
+  const btn = event.target;
+  btn.textContent = 'Saved ✓';
+  setTimeout(() => btn.textContent = 'Save note', 1500);
+}
+
+// WEIGHT
+function logWeight() {
+  const val = parseFloat(document.getElementById('weight-input').value);
+  if (!val) return;
+  if (!state.weights) state.weights = {};
+  state.weights[today] = val;
+  save();
+  renderProgress();
+}
+
+// PROGRESS
+function renderProgress() {
+  if (!state.weights) state.weights = {};
+  const w = state.weights[today];
+  if (w) {
+    document.getElementById('weight-display').textContent = w;
+    const start = state.weights[state.startDate] || 195;
+    const delta = w - start;
+    document.getElementById('weight-delta').textContent = (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' lbs from start';
+  }
+
+  // Streak dots — last 7 days
+  const last7 = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    last7.push(d.toISOString().split('T')[0]);
+  }
+
+  function renderDots(containerId, countId, checkFn) {
+    const container = document.getElementById(containerId);
+    let count = 0;
+    container.innerHTML = '';
+    last7.forEach((date, i) => {
+      const hit = checkFn(date);
+      if (hit) count++;
+      const dot = document.createElement('div');
+      const d = new Date(date + 'T12:00:00');
+      dot.className = 'streak-dot' + (hit ? ' hit' : '');
+      dot.textContent = days[d.getDay()].slice(0,1);
+      container.appendChild(dot);
+    });
+    return count;
+  }
+
+  const wc = renderDots('workout-streak-dots', 'workout-streak-count', date => {
+    return Object.keys(state.workouts || {}).some(k => k.startsWith(date));
+  });
+  document.getElementById('workout-streak-count').textContent = wc + ' / 7';
+
+  const pc = renderDots('protein-streak-dots', 'protein-streak-count', date => {
+    const meals = state.meals[date] || {};
+    return Object.values(meals).filter(Boolean).length >= 4;
+  });
+  document.getElementById('protein-streak-count').textContent = pc + ' / 7';
+
+  const sc = renderDots('skincare-streak-dots', 'skincare-streak-count', date => {
+    const am = state.skincareAM && state.skincareAM[date] || {};
+    return Object.values(am).filter(Boolean).length >= 3;
+  });
+  document.getElementById('skincare-streak-count').textContent = sc + ' / 7';
+
+  document.getElementById('streak-display').textContent = Math.max(wc, pc, sc);
+  if (today > state.startDate) {
+    document.getElementById('streak-delta').textContent = `${wc} workouts this week`;
+  }
+}
+
+// TAB SWITCHING
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// INIT
+renderMeals();
+updateMacros();
+renderWater();
+renderWeek();
+renderTodayWorkout();
+renderRoutineSteps(amSteps, 'am-steps', 'skincareAM');
+renderRoutineSteps(pmSteps, 'pm-steps', 'skincarePM');
+renderHairSteps(hairWashSteps, 'hair-wash-steps', 'hairWash');
+renderHairSteps(hairTreatments, 'hair-treatments', 'hairTreat');
+renderHairSteps(hairDailySteps, 'hair-daily', 'hairDaily');
+renderSupps(suppData.morning, 'supp-morning');
+renderSupps(suppData.preworkout, 'supp-preworkout');
+renderSupps(suppData.post, 'supp-post');
+renderSupps(suppData.evening, 'supp-evening');
+renderProgress();
+
+// Load saved notes
+['skincare','hair','progress'].forEach(type => {
+  const saved = state.notes[today] && state.notes[today][type];
+  if (saved) document.getElementById(type + '-notes').value = saved;
+});
+</script>
+</body>
+</html>
